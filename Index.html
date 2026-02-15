@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game</title>
+    <style>
+        body {
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            background-color: #222;
+            color: white;
+            font-family: sans-serif;
+        }
+
+        #game-board {
+            background-color: #111;
+            width: 500px;
+            height: 500px;
+            display: grid;
+            grid-template-rows: repeat(21, 1fr);
+            grid-template-columns: repeat(21, 1fr);
+            border: 1px solid #555;
+            background-image: linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px);
+            background-size: calc(100% / 21) calc(100% / 21);
+        }
+
+        .snake {
+            background-color: #4caf50;
+            border: .25vmin solid #111;
+        }
+
+        .food {
+            background-color: #ff5722;
+            border: .25vmin solid #111;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-board"></div>
+
+    <script>
+        let lastRenderTime = 0;
+        const SNAKE_SPEED = 5; // Moves per second
+        const gameBoard = document.getElementById('game-board');
+        const GRID_SIZE = 21;
+
+        const snakeBody = [{ x: 11, y: 11 }];
+        let inputDirection = { x: 0, y: 0 };
+        let lastInputDirection = { x: 0, y: 0 };
+        let food = getRandomFoodPosition();
+        let gameOver = false;
+
+        function main(currentTime) {
+            if (gameOver) {
+                if (confirm('You lost. Press OK to restart.')) {
+                    window.location.reload();
+                }
+                return;
+            }
+
+            window.requestAnimationFrame(main);
+            const secondsSinceLastRender = (currentTime - lastRenderTime) / 1000;
+            if (secondsSinceLastRender < 1 / SNAKE_SPEED) return;
+
+            lastRenderTime = currentTime;
+
+            update();
+            draw();
+        }
+
+        window.requestAnimationFrame(main);
+
+        function update() {
+            const direction = getInputDirection();
+            // Move snake
+            for (let i = snakeBody.length - 2; i >= 0; i--) {
+                snakeBody[i + 1] = { ...snakeBody[i] };
+            }
+            snakeBody[0].x += direction.x;
+            snakeBody[0].y += direction.y;
+
+            // Check Food
+            if (snakeBody[0].x === food.x && snakeBody[0].y === food.y) {
+                snakeBody.push({ ...snakeBody[snakeBody.length - 1] }); // Expand snake
+                food = getRandomFoodPosition();
+            }
+
+            // Check Death
+            if (outsideGrid(snakeBody[0]) || snakeIntersection()) {
+                gameOver = true;
+            }
+        }
+
+        function draw() {
+            gameBoard.innerHTML = '';
+            // Draw Snake
+            snakeBody.forEach(segment => {
+                const snakeElement = document.createElement('div');
+                snakeElement.style.gridRowStart = segment.y;
+                snakeElement.style.gridColumnStart = segment.x;
+                snakeElement.classList.add('snake');
+                gameBoard.appendChild(snakeElement);
+            });
+            // Draw Food
+            const foodElement = document.createElement('div');
+            foodElement.style.gridRowStart = food.y;
+            foodElement.style.gridColumnStart = food.x;
+            foodElement.classList.add('food');
+            gameBoard.appendChild(foodElement);
+        }
+
+        function getInputDirection() {
+            lastInputDirection = inputDirection;
+            return inputDirection;
+        }
+
+        window.addEventListener('keydown', e => {
+            switch (e.key) {
+                case 'ArrowUp':
+                    if (lastInputDirection.y !== 0) break;
+                    inputDirection = { x: 0, y: -1 };
+                    break;
+                case 'ArrowDown':
+                    if (lastInputDirection.y !== 0) break;
+                    inputDirection = { x: 0, y: 1 };
+                    break;
+                case 'ArrowLeft':
+                    if (lastInputDirection.x !== 0) break;
+                    inputDirection = { x: -1, y: 0 };
+                    break;
+                case 'ArrowRight':
+                    if (lastInputDirection.x !== 0) break;
+                    inputDirection = { x: 1, y: 0 };
+                    break;
+            }
+        });
+
+        function getRandomFoodPosition() {
+            let newFoodPosition;
+            while (newFoodPosition == null || onSnake(newFoodPosition)) {
+                newFoodPosition = {
+                    x: Math.floor(Math.random() * GRID_SIZE) + 1,
+                    y: Math.floor(Math.random() * GRID_SIZE) + 1
+                };
+            }
+            return newFoodPosition;
+        }
+
+        function onSnake(position, { ignoreHead = false } = {}) {
+            return snakeBody.some((segment, index) => {
+                if (ignoreHead && index === 0) return false;
+                return segment.x === position.x && segment.y === position.y;
+            });
+        }
+
+        function outsideGrid(position) {
+            return (
+                position.x < 1 || position.x > GRID_SIZE ||
+                position.y < 1 || position.y > GRID_SIZE
+            );
+        }
+
+        function snakeIntersection() {
+            return onSnake(snakeBody[0], { ignoreHead: true });
+        }
+    </script>
+</body>
+</html>
